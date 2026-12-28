@@ -1,0 +1,6 @@
+{
+  "name": "@sandayi/match",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

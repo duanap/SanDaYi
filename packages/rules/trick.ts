@@ -10,23 +10,30 @@ import {
   type Face,
 } from '../cards/index.ts'
 
-function order(a: number[], b: number[]) {
+export function order(a: number[], b: number[]) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
   return 0
 }
 // 按领出的每组级数分配不重叠的对子。相同优先级才比较牌力。
 function fit(b: Bucket, lead: Shape) {
   const widths = lead.trains.map((s) => s.members.length)
-  const memo = new Map<string, { lengths: number[]; tops: number[] }>()
+  const memo = new Map<
+    string,
+    { lengths: number[]; tops: number[]; used: Face[] }
+  >()
   function solve(
     i: number,
     left: Set<Face>,
-  ): { lengths: number[]; tops: number[] } {
-    if (i === widths.length) return { lengths: [], tops: [] }
+  ): { lengths: number[]; tops: number[]; used: Face[] } {
+    if (i === widths.length) return { lengths: [], tops: [], used: [] }
     const key = i + '|' + [...left].join(',')
     const cached = memo.get(key)
     if (cached) return cached
-    let best = { lengths: widths.slice(i).map(() => 0), tops: [] as number[] }
+    let best = {
+      lengths: widths.slice(i).map(() => 0),
+      tops: [] as number[],
+      used: [] as Face[],
+    }
     for (const s of b.sequences) {
       const k = s.members.length
       if (k > widths[i] || !s.members.every((f) => left.has(f))) continue
@@ -37,6 +44,7 @@ function fit(b: Bucket, lead: Shape) {
       const option = {
         lengths: [k, ...rest.lengths],
         tops: [s.top, ...rest.tops],
+        used: [...s.members, ...rest.used],
       }
       if (
         (order(option.lengths, best.lengths) || order(option.tops, best.tops)) >
@@ -67,7 +75,7 @@ export function reply(lead: Shape, hand: Cards, pick: Cards) {
   const [key, b] = [...groups][0]
   return contender(lead, key, b)
 }
-function contender(lead: Shape, key: Lane, b: Bucket) {
+export function contender(lead: Shape, key: Lane, b: Bucket) {
   if (key !== lead.key && key !== 'M') return null
   if (b.doubles.length < lead.pairCount) return null
   const match = fit(b, lead)
@@ -134,4 +142,25 @@ export function inspect(m: Major, first: Play, others: readonly Cards[]) {
   const forced =
     least(lead.independent, highPair) ?? least(lead.singles, highCard)
   return forced ? lead.byFace.get(forced)! : null
+}
+
+// 从级数匹配的实际路径取牌，余位按调用方给出的偏好顺序补足。
+export function completion(shape: Shape, ordered: Cards) {
+  const ix = index(ordered, shape.major),
+    b = ix.buckets.get(shape.key)
+  if (!b) return ordered.slice(0, shape.size)
+  const required = fit(b, shape).used
+  const priority = [
+    ...new Set([
+      ...required,
+      ...b.cards.map(face).filter((f) => b.doubles.includes(f)),
+    ]),
+  ].slice(0, shape.pairCount)
+  return [
+    ...new Set([
+      ...priority.flatMap((f) => ix.byFace.get(f)!),
+      ...b.cards,
+      ...ordered,
+    ]),
+  ].slice(0, shape.size)
 }

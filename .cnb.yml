@@ -9,3 +9,5 @@ main:
           script: npm install --global pnpm@11.25.0 && pnpm install --frozen-lockfile
         - name: 三打一索引与计分验证
           script: pnpm run check
+        - name: 三打一长手牌压力测试与轮换对照
+          script: node packages/ai/stress.ts && node packages/replay/simulate.ts 5000

@@ -21,13 +21,24 @@ export class Ledger {
   #perfect = true
   #played: Cards = []
   readonly gate: number
+  readonly bid: number
+  readonly dealer: number
+  readonly seats: 4 | 5
+  readonly base: number
+  readonly picked: boolean
   constructor(
-    readonly bid: number,
-    readonly dealer: number,
-    readonly seats: 4 | 5,
-    readonly base: number,
-    readonly picked: boolean,
+    bid: number,
+    dealer: number,
+    seats: 4 | 5,
+    base: number,
+    picked: boolean,
   ) {
+    this.bid = bid
+    this.dealer = dealer
+    this.seats = seats
+    this.base = base
+    this.picked = picked
+
     this.gate = threshold(bid)
     if (
       ![4, 5].includes(seats) ||

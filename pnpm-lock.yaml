@@ -24,9 +24,15 @@ importers:
         specifier: 4.0.18
         version: 4.0.18(@types/node@24.10.1)
 
+  packages/ai: {}
+
   packages/cards: {}
 
+  packages/match: {}
+
   packages/patterns: {}
+
+  packages/replay: {}
 
   packages/rules: {}
 

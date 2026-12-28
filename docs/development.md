@@ -1,6 +1,6 @@
 # 开发指南
 
-S01–S09 已通过本地离线检查。完整对局状态机从 S10 开始，联机服务和网页客户端尚未实现。
+S10–S13 已完成离线对局、基础 AI、标准 AI 和回放。下一阶段为 S14，联机服务和网页客户端尚未实现。
 
 ## 安装与验收
 
@@ -12,6 +12,19 @@ pnpm run check
 在 Debian GNU/Linux 13 上使用 Node.js 24.24.0、pnpm 11.25.0、TypeScript 5.9.3、Vitest 4.0.18 和 fast-check 4.3.0 验证。检查依次执行类型检查、Node.js 样例与 Vitest。首批无需环境变量或数据库。
 
 另在临时目录验证 Vite 7.3.8 最小页面构建和 better-sqlite3 12.6.2 内存查询（SQLite 3.51.2）。未接入应用运行环境，部署前仍需验证目标平台。
+
+## S10–S13 对局与模拟
+
+创建 `packages/match` 的 `Match`，传入 size、seed，可选 previous 和 base。按座位确认准备。用 `view()` 取当前操作人视图，交给 `packages/ai` 的 `decide` 或 `Pool.request`。通过 `submit` 提交 actor、seq 和 move。结算后调用 `restart` 进入下一局。
+
+线程池默认 2 个线程，每个任务默认 300 ms。按对局与座位指定独立任务键。新请求替换同键任务，控制权变化时调用 cancel，取消结果为 null。超时或队列满时使用基础策略，提交仍走裁判校验。结束后调用 close。使用 `archive()` 留存裁判记录，交给 `packages/replay` 的 `restore` 重算 history 和 result。
+
+```sh
+node packages/replay/simulate.ts 5000 sandayi.jsonl
+node packages/ai/stress.ts
+```
+
+第一个参数为每种人数的目标局数，向上补齐整轮。第二个参数为新文件路径，已有文件不会覆盖。失败时保留已提交动作与出错操作。存档包含种子及私有动作，禁止用作玩家视图、AI 输入或普通日志。详见[测试报告](testing.md)。
 
 ## 离线调用顺序
 
@@ -38,5 +51,5 @@ pnpm run check
 
 1. S01 核对 Node.js LTS、pnpm、TypeScript、Vite 与 SQLite 驱动的兼容性，记录操作系统和精确版本。本仓库独立维护依赖锁、环境变量示例和 CNB 配置。
 2. 先在干净环境验证安装、类型检查和测试，再将实际可用的命令写入本页。保留现有样例，逐步增加直接调用正式规则模块的测试。
-3. 首批通过后，再按阶段接入状态机、AI、联机和客户端。架构变化需记录决策、替代方案和影响。
+3. 第二批通过后，按阶段接入联机和客户端。架构变化需记录决策、替代方案和影响。
 4. 以 main 为主线，独立记录中文提交和未发布变更。每阶段附验收命令、环境、结果与未完成事项。发现真实牌局问题时保留脱敏牌例，修正后加入回归集。

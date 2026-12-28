@@ -1,0 +1,6 @@
+{
+  "name": "@sandayi/replay",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}
