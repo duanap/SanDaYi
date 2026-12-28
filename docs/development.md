@@ -1,17 +1,25 @@
 # 开发指南
 
-S10–S13 已完成离线对局、基础 AI、标准 AI 和回放。下一阶段为 S14，联机服务和网页客户端尚未实现。
+S14–S17 已完成联机服务和长手牌网页客户端，可在本机开桌。S18 综合验收与发行尚未执行。
 
 ## 安装与验收
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm run check
+pnpm run build
+pnpm start
 ```
 
 在 Debian GNU/Linux 13 上使用 Node.js 24.24.0、pnpm 11.25.0、TypeScript 5.9.3、Vitest 4.0.18 和 fast-check 4.3.0 验证。检查依次执行类型检查、Node.js 样例与 Vitest。首批无需环境变量或数据库。
 
-另在临时目录验证 Vite 7.3.8 最小页面构建和 better-sqlite3 12.6.2 内存查询（SQLite 3.51.2）。未接入应用运行环境，部署前仍需验证目标平台。
+## 联机开发与回归
+
+服务只监听 127.0.0.1:3814，托管 apps/web/dist。POST /api/seat 使用游客 Cookie 入座，实时通道为 /live/桌号，GET /api/past 返回当前游客最近 20 局。不同玩家用独立浏览器上下文。同一桌的第二个标签会接管同一游客。
+
+通过进程环境传入 [.env.example](../.env.example) 中的选项。STORAGE 默认 runtime/sandayi.sqlite。CLOCK 默认 35000 毫秒，断线后保留截止时间，超时转为托管，房主暂停时保存剩余时长。PACE 默认 580 毫秒，控制托管动作间隔。底分输入范围为 1–100，均属客户端或服务默认设置。
+
+构建后运行 `pnpm exec playwright install chromium` 和 `pnpm run browser`。可用 CHROME 环境变量指定现有浏览器并省略下载。脚本自动创建临时数据库和 43814 端口的测试进程，结束后清理。网页开发当前使用构建后的同源服务。
 
 ## S10–S13 对局与模拟
 
@@ -51,5 +59,5 @@ node packages/ai/stress.ts
 
 1. S01 核对 Node.js LTS、pnpm、TypeScript、Vite 与 SQLite 驱动的兼容性，记录操作系统和精确版本。本仓库独立维护依赖锁、环境变量示例和 CNB 配置。
 2. 先在干净环境验证安装、类型检查和测试，再将实际可用的命令写入本页。保留现有样例，逐步增加直接调用正式规则模块的测试。
-3. 第二批通过后，按阶段接入联机和客户端。架构变化需记录决策、替代方案和影响。
+3. S18 按路线图执行综合验收、恢复演练与发行。架构变化需记录决策、替代方案和影响。
 4. 以 main 为主线，独立记录中文提交和未发布变更。每阶段附验收命令、环境、结果与未完成事项。发现真实牌局问题时保留脱敏牌例，修正后加入回归集。

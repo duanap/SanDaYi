@@ -26,7 +26,13 @@ export type Move =
   | { kind: 'put' | 'play'; cards: Cards }
 type Action = { actor: number; seq: number; move: Move }
 type OnTable = { actor: number; cards: Cards; power: number[] | null }
-type Setup = { size: 4 | 5; seed: number; previous?: number; base?: number }
+type Setup = {
+  size: 4 | 5
+  seed: number
+  draws?: number[]
+  previous?: number
+  base?: number
+}
 export class Match {
   #config: Setup
   #bids: Bidding
@@ -58,7 +64,10 @@ export class Match {
     )
       throw Error('配置错误')
     this.#config = { ...config }
-    const random = replayRandom(seed)
+    let pos = 0
+    const random = config.draws
+      ? (_limit: number) => config.draws![pos++]
+      : replayRandom(seed)
     this.#bids = new Bidding(size, random, previous)
     const { hands, kitty } = distribute(size, random)
     this.#hands = hands
@@ -85,6 +94,7 @@ export class Match {
     if (!this.finished) throw Error('尚未结束')
     return new Match({
       ...this.#config,
+      draws: undefined,
       seed,
       previous: this.#bids.result!.dealer,
     })

@@ -4,18 +4,22 @@
 
 [玩法说明](docs/game-rules/三打一.md) · [样例验证](docs/testing.md) · [更新日志](CHANGELOG.md)
 
-## 技术与开发计划
+## 本地开局
 
-S10–S13 已完成离线对局、基础 AI、标准 AI 和回放。下一阶段为 S14，联机服务和网页客户端尚未实现。
+S14–S17 已完成联机服务和长手牌网页客户端，可在本机开桌。S18 综合验收与发行尚未执行。
 
-使用 Node.js 24 和 pnpm 11.25.0，在仓库根目录运行严格类型检查、原有样例和规则测试。
+使用 Node.js 24 和 pnpm 11.25.0，在仓库根目录执行安装、检查、构建与启动。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm run check
+pnpm run build
+pnpm start
 ```
 
-4 项 Node.js 样例和 102 项 Vitest 测试通过。四人和五人各完成 5,000 局轮换对照，未发现非法动作、卡局、丢牌、重复结算、积分不守恒或回放分歧。 详见[实测报告](docs/testing.md)和[模拟命令](docs/development.md)。
+访问[本地三打一](http://127.0.0.1:3814)，选择四人或五人局。通过桌号或复制链接邀请其他浏览器会话，可用 AI 补齐。17、21 张手牌默认单排，取底后 24、29 张默认双排。切换布局或整理不会清空手选。
+
+4 项 Node.js 样例和 106 项 Vitest 测试通过。四人和五人各完成 5,000 局轮换对照，未发现非法动作、卡局、丢牌、重复结算、积分不守恒或回放分歧。详见[实测报告](docs/testing.md)和[模拟命令](docs/development.md)。
 
 | 范围 | 方案与进度 |
 | --- | --- |
@@ -23,6 +27,7 @@ pnpm run check
 | 对局服务 | Node.js LTS、Fastify、WebSocket、SQLite，服务端统一裁定和结算 |
 | 首批 S01–S09 | 92 张牌的手牌索引、连续组合、跟牌与分档计分 |
 | 第二批 S10–S13 | 已完成自动对局、回放和策略轮换验证 |
+| 第三批 S14–S17 | 联机、持久化、断线恢复、托管、逐墩复盘与长手牌横屏 |
 
 [技术架构与选型](docs/architecture.md) · [完整 18 阶段路线图](docs/roadmap.md) · [验收计划](docs/testing.md)
 
