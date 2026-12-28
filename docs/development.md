@@ -1,6 +1,24 @@
 # 开发指南
 
-已确定[技术方案](architecture.md)，工程尚未初始化。首批按[路线图](roadmap.md)的 S01–S09 推进。当前仅有[局部规则样例](testing.md)，尚无应用安装、启动或部署命令。
+S01–S09 已通过本地离线检查。完整对局状态机从 S10 开始，联机服务和网页客户端尚未实现。
+
+## 安装与验收
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run check
+```
+
+在 Debian GNU/Linux 13 上使用 Node.js 24.24.0、pnpm 11.25.0、TypeScript 5.9.3、Vitest 4.0.18 和 fast-check 4.3.0 验证。检查依次执行类型检查、Node.js 样例与 Vitest。首批无需环境变量或数据库。
+
+另在临时目录验证 Vite 7.3.8 最小页面构建和 better-sqlite3 12.6.2 内存查询（SQLite 3.51.2）。未接入应用运行环境，部署前仍需验证目标平台。
+
+## 离线调用顺序
+
+- `packages/cards` 用牌面和副本号区分实体牌，向 `distribute` 注入 `replayRandom` 可复现发牌。
+- `packages/rules` 用 `Bidding` 和 `Reserve` 管理叫分和底牌。取底、埋牌或出牌后，对新手牌调用 `packages/patterns` 的 `index`，不沿用旧索引。
+- `classify` 只分析所选牌。用 `inspect` 检查甩牌，罚后若已达标就停止，否则按实际领出的牌验证 `reply`，再用 `resolve` 裁定赢家。
+- `packages/scoring` 的 `Ledger` 分开记录实收分与罚分，跟踪挑战和终局。每局使用独立实例。
 
 ## 开发前
 

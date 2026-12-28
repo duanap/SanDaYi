@@ -1,0 +1,6 @@
+{
+  "name": "@sandayi/patterns",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

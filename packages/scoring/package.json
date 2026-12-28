@@ -1,0 +1,6 @@
+{
+  "name": "@sandayi/scoring",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

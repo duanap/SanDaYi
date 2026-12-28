@@ -1,0 +1,6 @@
+{
+  "name": "@sandayi/cards",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

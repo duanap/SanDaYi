@@ -1,0 +1,11 @@
+main:
+  push:
+    - runner:
+        cpus: 2
+      docker:
+        image: node:24.24.0-bookworm
+      stages:
+        - name: 三打一工作区安装
+          script: npm install --global pnpm@11.25.0 && pnpm install --frozen-lockfile
+        - name: 三打一索引与计分验证
+          script: pnpm run check
