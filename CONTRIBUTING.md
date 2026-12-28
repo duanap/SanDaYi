@@ -2,7 +2,7 @@
 
 ## 基本原则
 
-本仓库只维护「楚雄三打一」。请先阅读 README.md、AGENTS.md 和 [规则文档](game-rules/三打一.md)。
+本仓库只维护「楚雄三打一」。请先阅读 README.md、AGENTS.md 和 [规则文档](docs/game-rules/三打一.md)。
 
 ## 提交前要求
 
