@@ -70,7 +70,11 @@ async function player(
     },
   }
 }
-export async function online(origin: string, size: 4 | 5) {
+export async function online(
+  origin: string,
+  size: 4 | 5,
+  during?: () => Promise<void>,
+) {
   const group: Awaited<ReturnType<typeof player>>[] = []
   try {
     for (let i = 0; i < size; i++)
@@ -80,6 +84,7 @@ export async function online(origin: string, size: 4 | 5) {
     await sync(group.at(-1)!.read().revision)
     for (const peer of group) await sync(await peer.send({ kind: 'prepare' }))
     await sync(await group[0].send({ kind: 'start' }))
+    await during?.()
     assert.equal(
       new Set(group.flatMap((x) => x.read().position!.hand)).size,
       size === 4 ? 84 : 85,

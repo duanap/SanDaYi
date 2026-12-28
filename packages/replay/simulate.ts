@@ -4,6 +4,8 @@ import { decide } from '../ai/index.ts'
 import { openSync, writeSync, closeSync } from 'node:fs'
 import { deepStrictEqual, ok } from 'node:assert/strict'
 const rounds = Number(process.argv[2] ?? 5000)
+const skip = Number(process.argv[4] ?? 0)
+if (!Number.isSafeInteger(skip) || skip < 0) throw Error('起始序号无效')
 if (!Number.isSafeInteger(rounds) || rounds < 1) throw Error('模拟局数无效')
 const file = openSync(process.argv[3] ?? 'sandayi.jsonl', 'wx', 0o600)
 for (const size of [4, 5] as const) {
@@ -13,7 +15,10 @@ for (const size of [4, 5] as const) {
     won = 0
   for (let seed = 1; seed <= Math.ceil(rounds / size); seed++)
     for (let seat = 0; seat < size; seat++) {
-      const match = new Match({ size, seed: Math.imul(seed, 0x9e3779b1) >>> 0 })
+      const match = new Match({
+        size,
+        seed: Math.imul(skip + seed, 0x9e3779b1) >>> 0,
+      })
       let move: Move | undefined
       try {
         while (!match.finished) {

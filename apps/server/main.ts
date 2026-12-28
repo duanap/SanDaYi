@@ -18,6 +18,20 @@ const api = Fastify({
   bodyLimit: 1024,
   disableRequestLogging: true,
 })
+let accepting = true
+process.on('SIGUSR2', () => {
+  accepting = false
+})
+api.get('/status', (_, res) => {
+  const pending = league.db
+    .prepare(
+      "select count(*) as playing from lobby where json_extract(state,'$.clock')<>0 or json_extract(state,'$.paused')=1",
+    )
+    .get()
+  return res
+    .status(accepting ? 200 : 503)
+    .send({ accepting, ...(pending as { playing: number }) })
+})
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 3072 })
 const channels = new Map<string, Map<string, WebSocket>>()
 function authorized(header?: string) {
@@ -47,6 +61,8 @@ api.post('/api/seat', (req, res) => {
   if (!input.success)
     return res.code(400).send({ message: '请核对桌号、昵称和底分' })
   const { alias, size, stake, invite } = input.data
+  if (!accepting && !invite)
+    return res.code(503).send({ message: '正在维护，暂停开桌' })
   let uid = authorized(req.headers.cookie)
   if (!uid) {
     uid = randomUUID()
@@ -121,9 +137,13 @@ api.server.on('upgrade', (req, sock, head) => {
     w.on('message', (data) => {
       if (map.get(uid) !== w) return
       try {
-        const input = request.safeParse(JSON.parse(data.toString()))
+        const envelope = JSON.parse(data.toString())
+        if (envelope?.v !== 's1') throw new Fault('版本过期，请刷新网页')
+        const input = request.safeParse(envelope)
         if (!input.success || input.data.table !== code)
           throw new Fault('消息未通过校验')
+        if (!accepting && input.data.body.kind === 'start')
+          throw new Fault('维护期间不能开始对局')
         const revision = league.dispatch(uid, input.data)
         w.send(JSON.stringify({ accepted: input.data.key, revision }))
       } catch (e) {
@@ -137,5 +157,20 @@ api.server.on('upgrade', (req, sock, head) => {
     league.notify(code)
   })
 })
-await api.register(staticFiles, { root: resolve('apps/web/dist') })
+sockets.on('headers', (values) => values.push('Cache-Control: no-store'))
+api.addHook('onSend', async (req, res, payload) => {
+  const versioned =
+    /^\/assets\/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.(css|js)$/.test(req.url)
+  res.header(
+    'cache-control',
+    versioned && res.statusCode === 200
+      ? 'public,max-age=31536000,immutable'
+      : 'no-store',
+  )
+  return payload
+})
+await api.register(staticFiles, {
+  root: resolve('apps/web/dist'),
+  cacheControl: false,
+})
 await api.listen({ port: Number(process.env.PORT ?? 3814), host: '127.0.0.1' })

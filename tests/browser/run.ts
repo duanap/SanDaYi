@@ -23,6 +23,7 @@ async function start() {
 const app = 'http://127.0.0.1:43814'
 let service = await start()
 const browser = await chromium.launch({ executablePath: process.env.CHROME })
+const feedback: number[] = []
 const faults: string[] = []
 const press = (p: Page, text: string) =>
   p.getByRole('button', { name: text, exact: true }).click()
@@ -78,9 +79,11 @@ async function rack(p: Page, length: number) {
       check.equal(await active.count(), length)
       await press(p, '反选')
       check.equal(await active.count(), 0)
+      const t0 = performance.now()
       await p.touchscreen.tap(first.x, first.y)
       const selection = await ids()
       check.equal(selection.length, 1)
+      feedback.push(performance.now() - t0)
       await press(p, '原序')
       check.deepEqual(await ids(), selection)
       await press(p, '整理')
@@ -138,8 +141,12 @@ try {
       service.kill()
       await once(service, 'exit')
       service = await start()
+      const startAt = performance.now()
       await host.reload()
       await host.getByText('恢复', { exact: true }).waitFor()
+      const loadTime = performance.now() - startAt
+      console.log('恢复至可操作', loadTime)
+      check(loadTime < 3000)
       const takeover = await ctx.newPage()
       await takeover.goto(invite)
       await takeover.getByText('恢复', { exact: true }).waitFor()
@@ -162,6 +169,8 @@ try {
     await ctx.close()
     await guest.close()
   }
+  console.log('点击至选中毫秒', feedback.length, Math.max(...feedback))
+  check(feedback.every((x) => x < 100))
   check.deepEqual(faults, [])
 } finally {
   service.kill()

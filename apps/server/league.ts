@@ -61,6 +61,17 @@ export class League {
   db: SQL.Database
   pool = new Pool(2)
   #timers = new Map<string, NodeJS.Timeout>()
+  // 只复用与已提交序号一致的裁判。执行动作前摘除，回滚时从库重建。
+  #current = new Map<string, { game: number; revision: number; match: Match }>()
+  #state(d: Desk) {
+    const saved = this.#current.get(d.invite)
+    if (saved && saved.game === d.game && saved.revision === d.revision)
+      return saved.match
+    const match = restore(d.round!)
+    if (!match.finished)
+      this.#current.set(d.invite, { game: d.game, revision: d.revision, match })
+    return match
+  }
   #turn: number
   #pace: number
   #stopped = false
@@ -82,6 +93,11 @@ export class League {
  create table if not exists response(key text primary key,uid text,request text,revision integer);
  create table if not exists result(invite text,game integer,detail text,primary key(invite,game));
  create table if not exists balance(invite text,game integer,position integer,uid text,gain integer,primary key(invite,game,position));`)
+    db.transaction(() => {
+      db.exec(
+        'create index if not exists balance_by_uid on balance(uid); insert or ignore into schema_history values (2)',
+      )
+    })()
     for (const row of db.prepare('select invite from lobby').all() as {
       invite: string
     }[])
@@ -169,6 +185,13 @@ export class League {
         )
       }
     })()
+    if (m && !m.finished && !d.removed)
+      this.#current.set(d.invite, {
+        game: d.game,
+        revision: info.revision,
+        match: m,
+      })
+    else this.#current.delete(d.invite)
     this.#schedule(d.invite, d.removed)
     this.notify(d.invite)
     return info.revision
@@ -224,6 +247,7 @@ export class League {
         '已超时或托管中',
       )
     try {
+      this.#current.delete(d.invite)
       m.submit({ actor, seq: v.seq, move })
     } catch (e) {
       throw new Fault(e instanceof Error ? e.message : '不可出牌')
@@ -252,7 +276,7 @@ export class League {
       '座位或版本已变化',
     )
     const host = () => requireThat(d.owner === i, '需要房主权限')
-    const m = d.round ? restore(d.round) : undefined
+    const m = d.round ? this.#state(d) : undefined
     let changed: Match | undefined
     switch (b.kind) {
       case 'prepare':
@@ -345,7 +369,7 @@ export class League {
     if (removed) return
     const d = this.read(code)
     if (!d.round || d.paused || !d.clock) return
-    const match = restore(d.round),
+    const match = this.#state(d),
       view = match.view(),
       actor = view.actor
     const wait = d.chairs[actor]!.trust
@@ -376,7 +400,7 @@ export class League {
   expose(d: Desk, uid: string, connected: Set<string>) {
     const mine = d.chairs.findIndex((c) => c?.uid === uid)
     if (mine < 0) return null
-    const m = d.round ? restore(d.round) : undefined
+    const m = d.round ? this.#state(d) : undefined
     return {
       mine,
       owner: d.owner,

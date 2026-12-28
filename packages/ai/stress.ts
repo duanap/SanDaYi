@@ -44,6 +44,8 @@ function bench(name: string, run: () => number) {
     peak = Math.max(peak, process.memoryUsage().rss)
   }
   times.sort((a, b) => a - b)
+  const limit=name==='普通跟牌'?10:name==='29 选 8'||name==='密集对子候选'?1000:50
+  if(times[474]>limit)throw Error(name+' P95 超过 '+limit+' 毫秒')
   console.log({
     name,
     candidates,
@@ -63,4 +65,9 @@ bench('多组跟牌', () => {
   const p: Cards = completion(shape, response)
   reply(shape, response, p)
   return index(response, 'H').buckets.get('M')!.sequences.length
+})
+bench('普通跟牌',()=>{
+ const single=classify(['H6:0'],'H')
+ reply(single,response,['HQ:0'])
+ return 1
 })
