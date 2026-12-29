@@ -141,7 +141,11 @@ function move(e: PointerEvent) {
           @keydown.enter.prevent="down(id)"
           @keydown.space.prevent="down(id)"
         >
-          {{ print(id) }}<span>{{ mark(id) }}</span>
+          <b>{{ print(id) }}</b
+          ><span>{{ mark(id) }}</span
+          ><i aria-hidden="true" v-if="row.length <= 10">{{
+            mark(id) === '★' ? '王' : mark(id)
+          }}</i>
         </button>
       </div>
     </div>

@@ -7,7 +7,7 @@ import { position } from './layout.ts'
 import { print, mark } from './desk.ts'
 import Rack from './Rack.vue'
 import type { Past } from '../server/league.ts'
-import { suits, type Major } from '../../packages/cards/index.ts'
+import { count, suits, type Major } from '../../packages/cards/index.ts'
 import book from '../../docs/game-rules/三打一.md?raw'
 const topics = book
   .split(/\n(?=## )/)
@@ -201,15 +201,18 @@ const around = computed(() => {
         {{ item.invite }} / {{ item.game }} 局　{{ item.gain > 0 ? '+' : ''
         }}{{ item.gain }}
       </button>
-      <section v-if="chosen">
+      <section class="replay" v-if="chosen">
         <h3>
           叫分 {{ chosen.price }} · 主 {{ icons[chosen.major] }} ·
           {{ reason[chosen.result!.phase] }}
         </h3>
         <p v-for="(h, j) in chosen.history">
-          第 {{ j + 1 }} 墩 · {{ chosen.aliases[h.winner] }} 赢墩 ·
-          {{ h.points }} 分 · 庄家累计 {{ h.eaten }}<br />
-          <span v-for="play in h.table"
+          <strong>第 {{ j + 1 }} 墩</strong> ·
+          {{ chosen.aliases[h.winner] }} 赢墩 · {{ h.points }} 分 · 庄家累计
+          {{ h.eaten }}<br />
+          <span
+            :class="{ won: play.actor === h.winner }"
+            v-for="play in h.table"
             >{{ chosen.aliases[play.actor] }} {{ line(play.cards) }}　</span
           >
         </p>
@@ -226,6 +229,7 @@ const around = computed(() => {
         <div>楚雄牌局　·　92 张牌　·　200 分</div>
       </section>
       <article v-if="!b">
+        <strong class="intro">牌桌设置</strong>
         <label>昵称 <input maxlength="10" v-model.trim="nickname" /></label>
         <div>
           <button
@@ -258,7 +262,10 @@ const around = computed(() => {
         >
         <div
           class="chair"
-          :class="position(i, b.mine, b.seats.length)"
+          :class="[
+            position(i, b.mine, b.seats.length),
+            { open: !c, prepared: c?.prepared },
+          ]"
           v-for="(c, i) in b.seats"
           :key="i"
         >
@@ -290,13 +297,21 @@ const around = computed(() => {
         </button>
         <template v-if="admin"
           ><button @click="issue({ kind: 'robots' })">补齐 AI</button
-          ><button @click="issue({ kind: 'start' })">开局</button
+          ><button
+            :class="{ go: b.seats.every((c) => c?.prepared) }"
+            @click="issue({ kind: 'start' })"
+          >
+            开局</button
           ><button @click="issue({ kind: 'dismiss' })">解散</button></template
         ><button v-else @click="issue({ kind: 'exit' })">离桌</button>
       </footer>
     </section>
     <article class="result" v-else-if="b.report?.result">
       <section>
+        <b class="gain"
+          >本局积分 {{ b.report.result.changes[b.mine] > 0 ? '+' : ''
+          }}{{ b.report.result.changes[b.mine] }}</b
+        >
         <h2>
           {{ reason[b.report.result.phase] }} · {{ b.report.result.total }} 分
         </h2>
@@ -308,9 +323,16 @@ const around = computed(() => {
         </p>
       </section>
       <section>
-        <div class="chair" v-for="(c, i) in b.seats">
-          {{ c?.alias }} {{ pos.dealer === i ? '庄家' : '' }}
-          <strong>{{ b.report.result.changes[i] }}</strong>
+        <div
+          class="chair"
+          :class="{ local: i === b.mine }"
+          v-for="(c, i) in b.seats"
+        >
+          <span>{{ c?.alias }} {{ pos.dealer === i ? '庄家' : '' }}</span>
+          <strong :class="{ debit: b.report.result.changes[i] < 0 }"
+            >{{ b.report.result.changes[i] > 0 ? '+' : ''
+            }}{{ b.report.result.changes[i] }}</strong
+          >
         </div>
       </section>
       <footer>
@@ -320,10 +342,32 @@ const around = computed(() => {
       </footer>
     </article>
     <main v-else>
-      <div class="bar">
-        叫分 {{ pos.price }} · 主
-        {{ ['bid', 'declare'].includes(pos.stage) ? '待定' : icons[pos.major] }}
-        · 已吃 {{ pos.score?.eaten ?? 0 }} <b>{{ session.left }}s</b>
+      <div class="bar summary">
+        <span
+          >叫分 <b>{{ pos.price || '—' }}</b></span
+        >
+        <span
+          >主
+          <b
+            :class="{
+              heart:
+                !['bid', 'declare'].includes(pos.stage) &&
+                ['H', 'D'].includes(pos.major),
+            }"
+            >{{
+              ['bid', 'declare'].includes(pos.stage) ? '待定' : icons[pos.major]
+            }}</b
+          ></span
+        >
+        <span
+          >已吃 <b>{{ pos.score?.eaten ?? 0 }}</b></span
+        >
+        <span
+          >本墩 <b>{{ count(pos.table.flatMap((t) => t.cards)) }}</b></span
+        >
+        <time :class="{ urgent: session.left <= 10 && !b.paused }">{{
+          b.paused ? '暂停' : session.left + 's'
+        }}</time>
         <button @click="previous = true">上一墩</button
         ><button @click="issue({ kind: 'trust' })">
           {{ b.seats[b.mine]?.trust ? '取消托管' : '托管' }}</button
@@ -338,12 +382,12 @@ const around = computed(() => {
           class="participant"
           :class="[side, { lit: i === pos.turn }]"
         >
-          <div class="tag">
+          <div class="tag" :aria-current="i === pos.turn ? 'step' : undefined">
             <i>{{ member?.alias.slice(0, 1) }}</i
             ><strong>{{ i === b.mine ? '我' : member?.alias }}</strong>
             <small
-              >{{ pos.dealer === i ? '庄 · ' : ''
-              }}{{ i === b.mine ? pos.hand.length : remaining }}
+              ><b v-if="pos.dealer === i && pos.stage !== 'bid'">庄</b>
+              {{ i === b.mine ? pos.hand.length : remaining }}张
               {{
                 member?.trust
                   ? '托管'

@@ -140,6 +140,13 @@ try {
     await press(host, '埋牌')
     await rack(host, count === 4 ? 21 : 17)
     await host.setViewportSize({ width: 568, height: 320 })
+    check.equal(
+      await host
+        .locator('.south .tag[aria-current="step"] small b')
+        .textContent(),
+      '庄',
+    )
+    check.match(await host.locator('.summary').innerText(), /本墩\s*0/)
     await press(host, '双排')
     await host
       .locator('[data-id]')
@@ -182,6 +189,17 @@ try {
     await host.getByRole('button', { name: '暂停' }).waitFor()
     await press(host, '托管')
     await host.getByText('再开一局').waitFor({ timeout: 40000 })
+    const ledger = await host.locator('.result .chair strong').allTextContents()
+    check.equal(ledger.length, count)
+    check.equal(
+      ledger.map(Number).reduce((a, b) => a + b, 0),
+      0,
+    )
+    check.ok(
+      (await host.locator('.gain').innerText()).endsWith(
+        (await host.locator('.local strong').innerText()).trim(),
+      ),
+    )
     await host.getByRole('link', { name: '复盘' }).click()
     await host.locator('article button').first().click()
     await host.getByText(/第 1 墩/).waitFor()

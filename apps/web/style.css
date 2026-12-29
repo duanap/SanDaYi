@@ -698,3 +698,160 @@ main > .bar:first-child button {
     box-shadow: none;
   }
 }
+
+/* 北欧蓝灰：牌桌设置、桌面读数与逐墩记录 */
+.welcome section {
+  transform: rotate(-2deg);
+  box-shadow:
+    0 0.45em #bfaf99,
+    0 0.9em 1.4em #18395433;
+}
+.welcome article {
+  text-align: left;
+  border-top: 4px solid #426b7d;
+}
+.welcome input {
+  background: #fffefa;
+  border-color: #92a9af;
+}
+.intro {
+  font-size: 1.2em;
+  letter-spacing: 0.1em;
+}
+.seating .open {
+  background: #f4fafb55;
+  border: 1px dashed #426379;
+  box-shadow: none;
+}
+.seating .prepared span:first-of-type {
+  color: #235d53;
+  font-weight: 600;
+}
+.seating .south {
+  outline: 2px solid var(--blue);
+}
+.summary,
+.result,
+.tag,
+.replay {
+  font-variant-numeric: tabular-nums;
+}
+.summary span {
+  white-space: nowrap;
+  color: #39576b;
+}
+.summary span b:not(.heart) {
+  color: #0e3147;
+}
+.summary time {
+  background: #dae7ec;
+  border-radius: 0.38em;
+  text-align: center;
+  min-width: 3.55em;
+  padding: 0.22em;
+  font-weight: bold;
+}
+.summary .urgent {
+  background: #a83e21;
+  color: white;
+}
+.tag small b {
+  padding: 0 0.18em;
+  background: #a04423;
+  color: white;
+  border-radius: 0.24em;
+  margin-right: 0.2em;
+}
+.lit .tag {
+  outline: 2px solid #f9f3db;
+}
+.row button {
+  border-color: #abafb0;
+  background: linear-gradient(115deg, #fffefa, #f7f5ee);
+}
+.row button b {
+  letter-spacing: -0.055em;
+}
+.row button i {
+  position: absolute;
+  bottom: 8%;
+  right: 12%;
+  font: normal 0.9em/1 Georgia;
+}
+.two .row button i {
+  display: none;
+}
+.row button[aria-pressed='true'] {
+  background: #ffecd6;
+}
+.bar .go:not(:disabled),
+.welcome article > .go {
+  box-shadow: inset 0 -3px #0a243e60;
+}
+.bar button:not(.go) {
+  border-color: #92aab8;
+}
+.bar button:active:not(:disabled) {
+  background: #d0e4eb;
+  color: var(--blue);
+}
+.result .local {
+  background: #e2edf1;
+}
+.result .chair span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.result .chair strong {
+  color: #19594b;
+  flex-shrink: 0;
+}
+.result .chair .debit {
+  color: #9d3c25;
+}
+.result .gain {
+  color: #326078;
+}
+.replay p {
+  padding: 0.7em 0;
+  margin: 0;
+}
+.replay p span {
+  display: inline-block;
+  padding: 0.18em 0.4em;
+  margin: 0.12em;
+  border-radius: 0.28em;
+  background: #edf1ef;
+}
+.replay p .won {
+  color: white;
+  background: var(--blue);
+}
+@media (max-height: 530px) {
+  .intro {
+    display: none;
+  }
+  .summary {
+    font-size: clamp(11px, 1.8vw, 13px);
+  }
+  .result .chair {
+    padding: 0.19em 0.4em;
+  }
+  .result h2 {
+    font-size: 1.24em;
+  }
+  .tag {
+    padding-inline: 0.3em;
+  }
+  .rack .bar button {
+    min-height: 32px;
+  }
+}
+.summary span + span {
+  padding-inline-start: 0.55em;
+  border-inline-start: var(--line);
+}
+.tag small {
+  margin-inline-start: 0.15em;
+}
