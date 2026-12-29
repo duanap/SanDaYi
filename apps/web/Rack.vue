@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { face, lane, weight, type Id } from '../../packages/cards/index.ts'
+import { face, lane, type Id } from '../../packages/cards/index.ts'
+import { sortedHand, divide } from './layout.ts'
 import { index } from '../../packages/patterns/index.ts'
 import type { Seat } from '../../packages/match/index.ts'
 import { mark, print } from './desk.ts'
@@ -17,20 +18,16 @@ watch(
   },
   { immediate: true },
 )
-const cards = computed(() => {
-  const { hand, major } = props.seat
-  const sorted = [...hand]
-  const score = (id: Id) =>
-    'DCSHM'.indexOf(lane(face(id), major)) * 20 + weight(face(id), major)
-  if (tidy.value)
-    sorted.sort((a, b) => score(b) - score(a) || a.localeCompare(b))
-  return sorted
-})
-const groups = computed(() => {
-  const h = cards.value,
-    k = Math.ceil(h.length / 2)
-  return double.value ? [h.slice(0, k), h.slice(k)] : [h]
-})
+const cards = computed(() =>
+  tidy.value
+    ? sortedHand(props.seat.hand, props.seat.major)
+    : [...props.seat.hand].sort(
+        (a, b) =>
+          Number(lane(face(a), props.seat.major) === 'M') -
+          Number(lane(face(b), props.seat.major) === 'M'),
+      ),
+)
+const groups = computed(() => divide(cards.value, double.value))
 const need = computed(() => (props.seat.size === 4 ? 8 : 7))
 function quick() {
   const ix = index(cards.value, props.seat.major)
@@ -38,7 +35,7 @@ function quick() {
     b.sequences.map((s) => s.members.flatMap((f) => ix.byFace.get(f)!)),
   )
   const pairs = [...ix.byFace.values()].filter((p) => p.length === 2)
-  const choices = [...trains, ...pairs]
+  const choices = [...trains.sort((a, b) => b.length - a.length), ...pairs]
   if (choices.length) {
     const found = choices.findIndex(
       (p) =>
@@ -73,6 +70,16 @@ function move(e: PointerEvent) {
 </script>
 <template>
   <div class="rack">
+    <div class="tray" v-if="enabled && seat.stage === 'put'">
+      <button
+        v-for="n in need"
+        :key="n"
+        :disabled="!chosen[n - 1]"
+        @click="chosen.splice(n - 1, 1)"
+      >
+        {{ chosen[n - 1] ? print(chosen[n - 1]) + mark(chosen[n - 1]) : '·' }}
+      </button>
+    </div>
     <div class="bar">
       <button @click="double = !double">{{ double ? '单排' : '双排' }}</button
       ><button @click="tidy = !tidy">{{ tidy ? '原序' : '整理' }}</button>
@@ -103,7 +110,12 @@ function move(e: PointerEvent) {
       @pointerup="anchor = -1"
       @pointercancel="anchor = -1"
     >
-      <div class="row" v-for="(row, j) in groups" :key="j">
+      <div
+        :style="{ '--length': row.length }"
+        class="row"
+        v-for="(row, j) in groups"
+        :key="j"
+      >
         <button
           v-for="(id, i) in row"
           :key="id"
@@ -119,7 +131,8 @@ function move(e: PointerEvent) {
             '--step': 88 / row.length + 'vw',
           }"
           @pointerdown.prevent="down(id)"
-          @keydown.enter="down(id)"
+          @keydown.enter.prevent="down(id)"
+          @keydown.space.prevent="down(id)"
         >
           {{ print(id) }}<span>{{ mark(id) }}</span>
         </button>

@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { threshold } from '../../packages/scoring/index.ts'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useLeague, line, icons, reason } from './desk.ts'
+import { position } from './layout.ts'
+import { print, mark } from './desk.ts'
 import Rack from './Rack.vue'
 import type { Past } from '../server/league.ts'
 import { suits, type Major } from '../../packages/cards/index.ts'
@@ -95,6 +98,7 @@ watch(
   () => pos.value?.seq,
   async () => {
     await nextTick()
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     document.querySelector('.pot')?.animate(
       [
         { opacity: 0.4, transform: 'translateY(5px)' },
@@ -123,6 +127,45 @@ const phase = {
   done: '结算',
 }
 const recent = computed(() => b.value?.report?.history.at(-1))
+const proposed = ref<Major>()
+watch(
+  () => pos.value?.stage,
+  () => {
+    proposed.value = undefined
+  },
+)
+const around = computed(() => {
+  const state = b.value,
+    game = pos.value
+  if (!state || !game) return []
+  return state.seats.map((member, i) => {
+    const stack = game.table.find((t) => t.actor === i)?.cards ?? []
+    const previousCount =
+      state.report?.history.reduce(
+        (total, h) =>
+          total + (h.table.find((t) => t.actor === i)?.cards.length ?? 0),
+        0,
+      ) ?? 0
+    const lastBid = state.report?.bids.findLast((x) => x.actor === i)?.amount
+    const remaining =
+      (game.size === 4 ? 21 : 17) -
+      previousCount -
+      stack.length +
+      (game.stage === 'put' && i === game.dealer
+        ? game.size === 4
+          ? 8
+          : 7
+        : 0)
+    return {
+      member,
+      i,
+      stack,
+      remaining,
+      side: position(i, state.mine, game.size),
+      lastBid: lastBid === 'pass' ? '不叫' : lastBid,
+    }
+  })
+})
 </script>
 <template>
   <div class="layout">
@@ -205,64 +248,82 @@ const recent = computed(() => b.value?.report?.history.at(-1))
       </article>
       <RouterLink v-else :to="'/desk/' + b.invite">回到牌桌</RouterLink>
     </div>
-    <article v-else-if="!pos">
+    <section v-else-if="!pos" class="lounge">
       <h2>牌友大厅　<button @click="copy">复制链接</button></h2>
-      <div class="chair" v-for="(c, i) in b.seats">
-        <strong
-          >{{ i + 1 }}　{{ c?.alias || '等待入座' }}
-          {{ b.owner === i ? '· 房主' : '' }}
-          {{ b.mine === i ? '· 我' : '' }}</strong
+      <div class="seating">
+        <b class="readyCount"
+          >{{ b.seats.length }} 人局 · 已就绪
+          {{ b.seats.filter((c) => c?.prepared).length }} /
+          {{ b.seats.length }}</b
         >
-        <span v-if="c"
-          >{{ c.machine ? 'AI' : c.online ? '在线' : '离线' }} ·
-          {{ c.prepared ? '就绪' : '等待' }}</span
+        <div
+          class="chair"
+          :class="position(i, b.mine, b.seats.length)"
+          v-for="(c, i) in b.seats"
+          :key="i"
         >
-        <span v-if="admin && c && i !== b.mine"
-          ><button v-if="!c.machine" @click="issue({ kind: 'host', index: i })">
-            移交</button
-          ><button @click="issue({ kind: 'kick', index: i })">
-            踢出
-          </button></span
-        >
-      </div>
-      <button class="go" @click="issue({ kind: 'prepare' })">
-        {{ b.seats[b.mine]?.prepared ? '取消准备' : '准备' }}
-      </button>
-      <template v-if="admin"
-        ><button @click="issue({ kind: 'robots' })">补齐 AI</button
-        ><button @click="issue({ kind: 'start' })">开局</button
-        ><button @click="issue({ kind: 'dismiss' })">解散</button></template
-      ><button v-else @click="issue({ kind: 'exit' })">离桌</button>
-    </article>
-    <article v-else-if="b.report?.result">
-      <h2>
-        {{ reason[b.report.result.phase] }} · {{ b.report.result.total }} 分
-      </h2>
-      <p>
-        叫分 {{ pos.price }}　小关 {{ b.report.result.gate }}　罚小调整
-        {{ b.report.result.penalty }}　倍率 ×{{
-          b.report.result.multiplier * b.report.result.factor
-        }}
-      </p>
-      <div class="chair" v-for="(c, i) in b.seats">
-        {{ c?.alias }} {{ pos.dealer === i ? '庄家' : '' }}
-        <strong>{{ b.report.result.changes[i] }}</strong>
-      </div>
-      <button v-if="admin" class="go" @click="issue({ kind: 'back' })">
-        再开一局</button
-      ><RouterLink to="/past">复盘</RouterLink>
-    </article>
-    <main v-else>
-      <div class="lineup">
-        <div v-for="(c, i) in b.seats" :class="{ lit: i === pos.turn }">
-          {{ i + 1 }} · {{ i === pos.dealer ? '庄 ' : '' }}{{ c?.alias
-          }}{{ i === b.mine ? ' · 我' : '' }}
-          {{ c?.trust ? '托管' : c?.online ? '' : '离线' }}
+          <i>{{ c?.alias.slice(0, 1) || '＋' }}</i>
+          <strong
+            >{{ i + 1 }}　{{ c?.alias || '等待入座' }}
+            {{ b.owner === i ? '· 房主' : '' }}
+            {{ b.mine === i ? '· 我' : '' }}</strong
+          >
+          <span v-if="c"
+            >{{ c.machine ? 'AI' : c.online ? '在线' : '离线' }} ·
+            {{ c.prepared ? '就绪' : '等待' }}</span
+          >
+          <span v-if="admin && c && i !== b.mine"
+            ><button
+              v-if="!c.machine"
+              @click="issue({ kind: 'host', index: i })"
+            >
+              移交</button
+            ><button @click="issue({ kind: 'kick', index: i })">
+              踢出
+            </button></span
+          >
         </div>
       </div>
+      <footer>
+        <button class="go" @click="issue({ kind: 'prepare' })">
+          {{ b.seats[b.mine]?.prepared ? '取消准备' : '准备' }}
+        </button>
+        <template v-if="admin"
+          ><button @click="issue({ kind: 'robots' })">补齐 AI</button
+          ><button @click="issue({ kind: 'start' })">开局</button
+          ><button @click="issue({ kind: 'dismiss' })">解散</button></template
+        ><button v-else @click="issue({ kind: 'exit' })">离桌</button>
+      </footer>
+    </section>
+    <article class="result" v-else-if="b.report?.result">
+      <section>
+        <h2>
+          {{ reason[b.report.result.phase] }} · {{ b.report.result.total }} 分
+        </h2>
+        <p>
+          叫分 {{ pos.price }}　小关 {{ b.report.result.gate }}　罚小调整
+          {{ b.report.result.penalty }}　倍率 ×{{
+            b.report.result.multiplier * b.report.result.factor
+          }}
+        </p>
+      </section>
+      <section>
+        <div class="chair" v-for="(c, i) in b.seats">
+          {{ c?.alias }} {{ pos.dealer === i ? '庄家' : '' }}
+          <strong>{{ b.report.result.changes[i] }}</strong>
+        </div>
+      </section>
+      <footer>
+        <button v-if="admin" class="go" @click="issue({ kind: 'back' })">
+          再开一局</button
+        ><RouterLink to="/past">复盘</RouterLink>
+      </footer>
+    </article>
+    <main v-else>
       <div class="bar">
-        叫分 {{ pos.price }} · 主 {{ icons[pos.major] }} · 已吃
-        {{ pos.score?.eaten ?? 0 }} <b>{{ session.left }}s</b>
+        叫分 {{ pos.price }} · 主
+        {{ ['bid', 'declare'].includes(pos.stage) ? '待定' : icons[pos.major] }}
+        · 已吃 {{ pos.score?.eaten ?? 0 }} <b>{{ session.left }}s</b>
         <button @click="previous = true">上一墩</button
         ><button @click="issue({ kind: 'trust' })">
           {{ b.seats[b.mine]?.trust ? '取消托管' : '托管' }}</button
@@ -270,68 +331,104 @@ const recent = computed(() => b.value?.report?.history.at(-1))
           {{ b.paused ? '恢复' : '暂停' }}
         </button>
       </div>
-      <section class="pot">
-        <small v-if="pos.stage === 'bid' && b.report?.bids.length"
-          >上家 {{ name(b.report.bids.at(-1)!.actor) }} ·
-          {{
-            b.report.bids.at(-1)!.amount === 'pass'
-              ? '不叫'
-              : b.report.bids.at(-1)!.amount
-          }}</small
+      <section class="arena" :class="pos.stage">
+        <div
+          v-for="{ member, i, stack, remaining, side, lastBid } in around"
+          :key="i"
+          class="participant"
+          :class="[side, { lit: i === pos.turn }]"
         >
-        <small v-if="pos.score?.penalty"
-          >罚小累计 {{ pos.score.penalty }}</small
-        >
-        <template v-if="pos.table.length"
-          ><div v-for="t in pos.table">
-            {{ name(t.actor) }}　<strong>{{ line(t.cards) }}</strong>
-          </div></template
-        >
-        <span v-else>{{
-          b.paused ? '已暂停' : name(pos.turn) + ' · ' + phase[pos.stage]
-        }}</span>
-        <div class="bar" v-if="myTurn">
-          <template v-if="pos.stage === 'bid'"
-            ><select v-model="price" aria-label="叫分">
-              <option
-                v-for="(_, i) in Math.floor((200 - floor) / 5) + 1"
-                :value="floor + i * 5"
-              >
-                {{ floor + i * 5 }}
-              </option></select
-            ><button class="go" @click="issue({ kind: 'bid', amount: price })">
-              叫分</button
-            ><button @click="issue({ kind: 'bid', amount: 'pass' })">
-              不叫
-            </button></template
-          >
-          <button
-            v-if="pos.stage === 'declare'"
-            v-for="major in trump"
-            @click="issue({ kind: 'declare', major })"
-          >
-            {{ icons[major] }}
-          </button>
-          <template v-if="pos.stage === 'take' || pos.stage === 'offer'"
-            ><button
-              v-for="yes in [true, false]"
-              @click="
-                issue({ kind: pos.stage === 'take' ? 'take' : 'offer', yes })
-              "
-            >
+          <div class="tag">
+            <i>{{ member?.alias.slice(0, 1) }}</i
+            ><strong>{{ i === b.mine ? '我' : member?.alias }}</strong>
+            <small
+              >{{ pos.dealer === i ? '庄 · ' : ''
+              }}{{ i === b.mine ? pos.hand.length : remaining }}
               {{
-                pos.stage === 'take'
-                  ? yes
-                    ? '取底'
-                    : '不扣底'
-                  : yes
-                    ? '挑战拉闸'
-                    : '放弃'
-              }}
-            </button></template
+                member?.trust
+                  ? '托管'
+                  : member?.machine
+                    ? 'AI'
+                    : member?.online
+                      ? ''
+                      : '离线'
+              }}</small
+            >
+          </div>
+          <span v-if="pos.stage === 'bid' && lastBid" class="call">{{
+            lastBid
+          }}</span>
+          <div class="laid" v-if="stack.length">
+            <span
+              v-for="id in stack"
+              :key="id"
+              :class="{ heart: 'HD'.includes(id[0]) || id.startsWith('RJ') }"
+              >{{ print(id) }}<br />{{ mark(id) }}</span
+            >
+          </div>
+        </div>
+        <div class="pot">
+          <small v-if="pos.score?.penalty"
+            >罚小累计 {{ pos.score.penalty }}</small
           >
+          <span v-if="!pos.table.length && !(myTurn && pos.stage === 'put')">{{
+            b.paused ? '已暂停' : name(pos.turn) + ' · ' + phase[pos.stage]
+          }}</span>
         </div>
       </section>
+      <div class="bar" v-if="myTurn">
+        <template v-if="pos.stage === 'bid'">
+          <button :disabled="price <= floor" @click="price -= 5">−5</button
+          ><select v-model="price" aria-label="叫分">
+            <option
+              v-for="(_, i) in Math.floor((200 - floor) / 5) + 1"
+              :value="floor + i * 5"
+            >
+              {{ floor + i * 5 }}
+            </option></select
+          ><button :disabled="price >= 200" @click="price += 5">+5</button
+          ><button :disabled="price > 190" @click="price += 10">+10</button
+          ><small>小关 {{ threshold(price) }}</small
+          ><button class="go" @click="issue({ kind: 'bid', amount: price })">
+            叫分</button
+          ><button @click="issue({ kind: 'bid', amount: 'pass' })">
+            不叫
+          </button></template
+        >
+        <button
+          v-if="pos.stage === 'declare'"
+          v-for="major in trump"
+          :class="{ go: proposed === major }"
+          @click="proposed = major"
+        >
+          {{ icons[major] }}
+        </button>
+        <button
+          v-if="pos.stage === 'declare'"
+          :disabled="!proposed"
+          @click="proposed && issue({ kind: 'declare', major: proposed })"
+        >
+          确认选主
+        </button>
+        <template v-if="pos.stage === 'take' || pos.stage === 'offer'"
+          ><button
+            v-for="yes in [true, false]"
+            @click="
+              issue({ kind: pos.stage === 'take' ? 'take' : 'offer', yes })
+            "
+          >
+            {{
+              pos.stage === 'take'
+                ? yes
+                  ? '取底'
+                  : '不扣底'
+                : yes
+                  ? '挑战拉闸'
+                  : '放弃'
+            }}
+          </button></template
+        >
+      </div>
       <Rack
         :seat="pos"
         :enabled="!!myTurn"
