@@ -9,12 +9,22 @@ for (const major of ['NT', 'D', 'H', 'S', 'C'] as const)
     expect(lanes.lastIndexOf('M') - lanes.indexOf('M') + 1).toBe(
       lanes.filter((x) => x === 'M').length,
     )
+    expect(lanes).toEqual(
+      ['S', 'H', 'C', 'D', 'M'].flatMap((l) => lanes.filter((x) => x === l)),
+    )
+    expect(
+      hand
+        .filter((id) => face(id).endsWith('2') && id[0] !== major)
+        .map((id) => id[0]),
+    ).toEqual(
+      ['S', 'S', 'H', 'H', 'C', 'C', 'D', 'D'].filter((s) => s !== major),
+    )
     expect(lanes.at(-1)).toBe('M')
     for (const l of new Set(lanes)) {
       const w = hand
         .filter((_, i) => lanes[i] === l)
         .map((id) => weight(face(id), major))
-      expect(w).toEqual([...w].sort((a, b) => a - b))
+      expect(w).toEqual([...w].sort((a, b) => b - a))
     }
   })
 it('双排分界避开对子', () => {

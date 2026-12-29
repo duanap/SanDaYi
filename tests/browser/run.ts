@@ -128,6 +128,12 @@ try {
     await host.getByLabel('叫分').selectOption('200')
     await press(host, '叫分')
     check.ok(await host.getByRole('button', { name: '确认选主' }).isDisabled())
+    check.deepEqual(
+      (
+        await host.locator('.arena.declare + .bar button').allTextContents()
+      ).map((t) => t.trim()),
+      ['♠', '♥', '♣', '♦', '无主', '确认选主'],
+    )
     await press(host, '♥')
     await press(host, '确认选主')
     await press(host, '取底')
@@ -165,6 +171,8 @@ try {
         ),
     )
     await host.setViewportSize({ width: 920, height: 419 })
+    // 等待本家行动，避免托管玩家跟牌时房间版本变化。
+    await host.locator('.participant.south.lit').waitFor()
     await press(host, '暂停')
     await host.getByRole('button', { name: '恢复' }).waitFor()
     if (count === 5) {

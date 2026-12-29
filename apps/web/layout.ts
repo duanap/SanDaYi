@@ -1,4 +1,5 @@
 import {
+  suits,
   face,
   lane,
   weight,
@@ -6,9 +7,17 @@ import {
   type Major,
 } from '../../packages/cards/index.ts'
 export function sortedHand(hand: Cards, major: Major) {
-  const score = (id: Cards[number]) =>
-    'DCSHM'.indexOf(lane(face(id), major)) * 20 + weight(face(id), major)
-  return [...hand].sort((a, b) => score(a) - score(b) || a.localeCompare(b))
+  const order = [...suits, 'M']
+  return [...hand].sort((a, b) => {
+    const left = face(a),
+      right = face(b)
+    return (
+      order.indexOf(lane(left, major)) - order.indexOf(lane(right, major)) ||
+      weight(right, major) - weight(left, major) ||
+      order.indexOf(left[0]) - order.indexOf(right[0]) ||
+      a.localeCompare(b)
+    )
+  })
 }
 export function divide(hand: Cards, two: boolean) {
   if (!two || hand.length < 2) return [hand]
