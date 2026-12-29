@@ -14,7 +14,14 @@ watch(
   () => props.seat.hand.join('|'),
   () => {
     chosen.value = []
-    double.value = props.seat.hand.length >= 24
+    if (props.seat.hand.length < 2) double.value = false
+  },
+)
+watch(
+  () => props.seat.stage,
+  (stage) => {
+    if (stage === 'put' || stage === 'play')
+      double.value = props.seat.hand.length >= 24
   },
   { immediate: true },
 )

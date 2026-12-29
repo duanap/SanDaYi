@@ -84,6 +84,8 @@ async function rack(p: Page, length: number) {
       const selection = await ids()
       check.equal(selection.length, 1)
       feedback.push(performance.now() - t0)
+      if (feedback.at(-1)! >= 90)
+        console.log('触控耗时', resolution, length, mode, feedback.at(-1))
       await press(p, '原序')
       check.deepEqual(await ids(), selection)
       await press(p, '整理')
@@ -137,6 +139,25 @@ try {
         .click({ position: { x: 5, y: 25 } })
     await press(host, '埋牌')
     await rack(host, count === 4 ? 21 : 17)
+    await host.setViewportSize({ width: 568, height: 320 })
+    await press(host, '双排')
+    await host
+      .locator('[data-id]')
+      .first()
+      .click({ position: { x: 5, y: 24 } })
+    await press(host, '出牌')
+    await host.locator('.south .laid').waitFor()
+    check.equal(await host.locator('.row').count(), 2)
+    check.ok(
+      await host
+        .locator('.participant.south')
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().bottom <=
+            el.parentElement!.getBoundingClientRect().bottom,
+        ),
+    )
+    await host.setViewportSize({ width: 920, height: 419 })
     await press(host, '暂停')
     await host.getByRole('button', { name: '恢复' }).waitFor()
     if (count === 5) {

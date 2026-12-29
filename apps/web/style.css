@@ -596,3 +596,105 @@ main > .bar:first-child button {
     --top: 30%;
   }
 }
+/* 根据计分栏与手牌之间可用的实际高度布局。 */
+@media (orientation: landscape) {
+  .arena {
+    container-type: size;
+  }
+  .participant {
+    width: max-content;
+  }
+  .participant.left {
+    left: 2%;
+    translate: 0 -50%;
+  }
+  .participant.right {
+    left: 98%;
+    translate: -100% -50%;
+  }
+  .participant:is(.upperLeft, .upperRight, .top):has(.laid) {
+    top: 4%;
+    translate: -50% 0;
+  }
+  .participant.south:has(.laid) {
+    top: 96%;
+    translate: -50% -100%;
+  }
+  .laid span {
+    flex-shrink: 0;
+  }
+  .row [data-major='true'] {
+    border-bottom: 3px solid #3c708e;
+  }
+  .row [data-major='true'] span {
+    border: 0;
+  }
+  .rack .bar .go {
+    min-width: 4em;
+  }
+}
+@container (height < 210px) {
+  .participant:has(.laid) {
+    max-width: 27vw;
+    gap: 3px;
+  }
+  .participant:is(.upperLeft, .upperRight, .top, .south):has(.laid) {
+    flex-direction: row;
+  }
+  .participant.upperRight:has(.laid) {
+    flex-direction: row-reverse;
+  }
+  .tag {
+    flex-shrink: 0;
+  }
+  .laid span {
+    width: 1.62em;
+    font-size: 13px;
+  }
+}
+@container (height < 115px) {
+  .play .participant.south:not(:has(.laid)) {
+    --left: 15%;
+    --top: 81%;
+  }
+  .play .participant:is(.left, .right) {
+    --top: 30%;
+  }
+  .play .pot {
+    --top: 68%;
+  }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .play ~ .rack .rows.two {
+    height: 38vh;
+  }
+  .play ~ .rack .two button {
+    font-size: min(5vh, calc(var(--step) * 0.68));
+  }
+}
+@container (height < 115px) {
+  .play .participant:is(.upperLeft, .upperRight):has(.laid) {
+    max-width: 23vw;
+  }
+  .play .participant.upperLeft {
+    --left: 37%;
+  }
+  .play .participant.upperRight {
+    --left: 63%;
+  }
+  .play .participant:is(.left, .right):has(.laid) {
+    max-width: 21vw;
+  }
+  .play .tag {
+    padding-inline: 0.28em;
+  }
+  .play .tag strong {
+    max-width: 6vw;
+  }
+}
+@media (any-pointer: coarse) {
+  .row button {
+    transition: none;
+    box-shadow: none;
+  }
+}
